@@ -1,5 +1,5 @@
 /* ==========================================================================
-   REHMA TRADERS - Complete & Final app.js (Restore Default, HD JPG & Voice Billing)
+   REHMA TRADERS - Complete & Final app.js (Restore Default & HD JPG Export Fixed)
    ========================================================================== */
 
 const defaultRateList = [
@@ -890,217 +890,369 @@ function pickContact() {
 }
 
 /* ==========================================================================
-   REHMA TRADERS - Voice Command Billing Module
+   REHMA TRADERS - Smart Full-App Voice Command Module
    ========================================================================== */
 
-let voiceRecognition = null;
-let isVoiceListening = false;
+let globalVoiceRec = null;
+let isGlobalVoiceActive = false;
 
-const urduNumberMap = {
-  'ایک': 1, 'ek': 1, 'one': 1,
-  'دو': 2, 'do': 2, 'two': 2,
-  'تین': 3, 'teen': 3, 'three': 3,
-  'چار': 4, 'char': 4, 'four': 4,
-  'پانچ': 5, 'panch': 5, 'five': 5,
-  'چھ': 6, 'che': 6, 'chay': 6, 'six': 6,
-  'سات': 7, 'sat': 7, 'seven': 7,
-  'آٹھ': 8, 'aath': 8, 'eight': 8,
-  'نو': 9, 'nau': 9, 'nine': 9,
-  'دس': 10, 'das': 10, 'ten': 10,
-  'درجن': 12, 'dozen': 12
+const urduNumberWords = {
+  'صفر': '0', 'زیرو': '0', 'zero': '0',
+  'ایک': '1', 'اک': '1', 'one': '1',
+  'دو': '2', 'two': '2', 'to': '2', 'too': '2',
+  'تین': '3', 'three': '3',
+  'چار': '4', 'four': '4', 'for': '4',
+  'پانچ': '5', 'five': '5',
+  'چھ': '6', 'چھے': '6', 'six': '6',
+  'سات': '7', 'seven': '7',
+  'آٹھ': '8', 'eight': '8',
+  'نو': '9', 'nine': '9',
+  'دس': '10', 'ten': '10',
+  'گیارہ': '11', 'eleven': '11',
+  'بارہ': '12', 'twelve': '12',
+  'پندرہ': '15', 'fifteen': '15',
+  'بیس': '20', 'twenty': '20',
+  'پچیس': '25', 'twenty five': '25',
+  'تیس': '30', 'thirty': '30',
+  'پچاس': '50', 'fifty': '50',
+  'سو': '100', 'hundred': '100'
 };
 
-function setVoiceStatus(msg, isError = false) {
-  const el = document.getElementById('voiceStatusTxt');
-  if (el) {
-    el.innerText = msg;
-    el.style.color = isError ? '#f87171' : 'var(--accent-main)';
-  }
+function setVoiceStatusMsg(text, isErr = false) {
+  const box = document.getElementById('globalVoiceStatus');
+  if (!box) return;
+  box.innerText = text;
+  box.style.color = isErr ? '#f87171' : 'var(--accent-main)';
 }
 
-function updateVoiceButtonUI(listening) {
-  const btn = document.getElementById('voiceBillBtn');
+function setVoiceButtonState(listening) {
+  const btn = document.getElementById('globalVoiceBtn');
   if (!btn) return;
   if (listening) {
-    btn.innerText = '⏹️ سننا بند کریں';
-    btn.style.backgroundColor = '#dc2626';
+    btn.innerText = '⏹️ Stop';
+    btn.style.background = '#dc2626';
     btn.style.color = '#ffffff';
   } else {
-    btn.innerText = '🎤 وائس بلنگ';
-    btn.style.backgroundColor = '';
+    btn.innerText = '🎤 Voice';
+    btn.style.background = '';
     btn.style.color = '';
   }
 }
 
-function toggleVoiceBilling() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    alert('اس براؤزر میں وائس ریکگنیشن دستیاب نہیں ہے۔ براہ کرم Google Chrome استعمال کریں۔');
+function toggleGlobalVoiceControl() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert('اس براؤزر میں وائس کمانڈ سپورٹ نہیں ہے۔ براہ کرم Google Chrome استعمال کریں۔');
     return;
   }
 
-  if (isVoiceListening && voiceRecognition) {
-    voiceRecognition.stop();
+  if (isGlobalVoiceActive && globalVoiceRec) {
+    globalVoiceRec.stop();
     return;
   }
 
-  voiceRecognition = new SpeechRecognition();
-  voiceRecognition.lang = currentLang === 'ur' ? 'ur-PK' : 'en-US';
-  voiceRecognition.interimResults = false;
-  voiceRecognition.maxAlternatives = 1;
+  globalVoiceRec = new SpeechRec();
+  globalVoiceRec.lang = currentLang === 'ur' ? 'ur-PK' : 'en-US';
+  globalVoiceRec.interimResults = false;
+  globalVoiceRec.maxAlternatives = 1;
 
-  voiceRecognition.onstart = () => {
-    isVoiceListening = true;
-    updateVoiceButtonUI(true);
-    setVoiceStatus('🎙️ سن رہا ہوں... آئٹم اور تعداد بولیں');
+  globalVoiceRec.onstart = () => {
+    isGlobalVoiceActive = true;
+    setVoiceButtonState(true);
+    setVoiceStatusMsg('🎙️ سن رہا ہوں... کوئی بھی کمانڈ یا تبدیلی بولیں');
   };
 
-  voiceRecognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript || '';
-    setVoiceStatus(`سنا گیا: "${transcript}"`);
-    processVoiceBillingCommand(transcript);
+  globalVoiceRec.onresult = (event) => {
+    const spoken = (event.results[0] && event.results[0][0] && event.results[0][0].transcript) ? event.results[0][0].transcript.trim() : '';
+    setVoiceStatusMsg(`سنا گیا: "${spoken}"`);
+    handleSpokenAppCommand(spoken);
   };
 
-  voiceRecognition.onerror = (event) => {
-    setVoiceStatus(`وائس ایرر: ${event.error}`, true);
+  globalVoiceRec.onerror = (event) => {
+    setVoiceStatusMsg(`وائس ایرر: ${event.error}`, true);
   };
 
-  voiceRecognition.onend = () => {
-    isVoiceListening = false;
-    updateVoiceButtonUI(false);
+  globalVoiceRec.onend = () => {
+    isGlobalVoiceActive = false;
+    setVoiceButtonState(false);
   };
 
-  voiceRecognition.start();
+  globalVoiceRec.start();
 }
 
-function normalizeSpokenText(text) {
-  let cleaned = (text || '').toLowerCase();
-
-  const easternDigits = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩';
-  cleaned = cleaned.replace(/[۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩]/g, ch => {
-    const idx = easternDigits.indexOf(ch);
-    return idx >= 0 ? String(idx % 10) : ch;
-  });
-
-  Object.keys(urduNumberMap).forEach(word => {
+function normalizeVoiceText(str) {
+  let clean = (str || '').toLowerCase().trim();
+  Object.keys(urduNumberWords).sort((a, b) => b.length - a.length).forEach(word => {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, 'giu');
-    cleaned = cleaned.replace(regex, ` ${urduNumberMap[word]} `);
+    clean = clean.replace(new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, 'gi'), ` ${urduNumberWords[word]} `);
   });
+  return clean.replace(/\s+/g, ' ').trim();
+}
 
-  cleaned = cleaned
-    .replace(/\b(add|karo|kardo|daldo|daal|do|piece|pieces|pcs|پی|پیس|عدد|اور|aur|and|,)\b/giu, ' ')
+function extractVoiceNumber(str) {
+  const norm = normalizeVoiceText(str);
+  const m = norm.match(/\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : null;
+}
+
+function findMatchingRateItemIndex(queryText) {
+  const normQuery = normalizeVoiceText(queryText)
+    .replace(/\b(stock|qty|quantity|pieces|piece|pice|rate|price|karo|kar|do|den|badha|kam|set|update|change|add|ka|ki|ke|سٹاک|اسٹاک|تعداد|ریٹ|کرو|کر|دو|بڑھا|کم)\b/gi, ' ')
+    .replace(/\d+(\.\d+)?/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return cleaned;
-}
+  if (!normQuery) return -1;
 
-function findMatchingRateItem(phrase) {
-  const cleanPhrase = (phrase || '').toLowerCase().trim();
-  if (!cleanPhrase) return null;
-
-  let bestMatch = null;
+  let bestIdx = -1;
   let bestScore = 0;
 
-  rateList.forEach(item => {
-    const en = (item.nameEn || '').toLowerCase().trim();
-    const ur = (item.nameUr || '').toLowerCase().trim();
-    const code = (item.code || '').toLowerCase().trim();
+  rateList.forEach((item, idx) => {
+    const candidates = [
+      (item.nameEn || '').toLowerCase(),
+      (item.nameUr || '').toLowerCase(),
+      (item.name || '').toLowerCase()
+    ].filter(Boolean);
 
-    let score = 0;
-    if (code && cleanPhrase.includes(code)) score += 100;
-    if (en && cleanPhrase === en) score += 80;
-    if (ur && cleanPhrase === ur) score += 80;
-    if (en && cleanPhrase.includes(en)) score += 50 + en.length;
-    if (ur && cleanPhrase.includes(ur)) score += 50 + ur.length;
-
-    const words = cleanPhrase.split(/\s+/).filter(w => w.length > 1);
-    words.forEach(w => {
-      if (en.includes(w)) score += 10;
-      if (ur.includes(w)) score += 10;
+    candidates.forEach(cand => {
+      if (cand === normQuery) {
+        bestScore = Math.max(bestScore, 100);
+        bestIdx = idx;
+      } else if (cand.includes(normQuery) || normQuery.includes(cand)) {
+        const score = Math.min(cand.length, normQuery.length) + 20;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = idx;
+        }
+      } else {
+        const qWords = normQuery.split(' ').filter(w => w.length > 1);
+        const matchedWords = qWords.filter(w => cand.includes(w)).length;
+        if (matchedWords > 0 && matchedWords > bestScore) {
+          bestScore = matchedWords;
+          bestIdx = idx;
+        }
+      }
     });
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = item;
-    }
   });
 
-  return bestScore >= 10 ? bestMatch : null;
+  return bestIdx;
 }
 
-function addMatchedItemToBill(matchedItem, qty) {
-  const safeQty = qty > 0 ? qty : 1;
-  const itemName = getItemName(matchedItem);
-  const rate = getItemRate(matchedItem);
-  const code = getItemCode(matchedItem);
+function handleSpokenAppCommand(rawText) {
+  if (!rawText) return;
+  const lower = rawText.toLowerCase().trim();
+  const norm = normalizeVoiceText(rawText);
 
-  const existing = billItems.find(i => i.name === itemName);
-  if (existing) {
-    existing.qty += safeQty;
-  } else {
-    billItems.push({
-      code: code,
-      name: itemName,
-      rate: rate,
-      qty: safeQty
-    });
-  }
-}
-
-function processVoiceBillingCommand(rawTranscript) {
-  const normalized = normalizeSpokenText(rawTranscript);
-  if (!normalized) {
-    setVoiceStatus('کوئی واضح آئٹم یا تعداد نہیں ملی۔', true);
+  // 1. اسکرین نیویگیشن کمانڈز
+  if (lower.includes('dashboard') || lower.includes('ڈیش بورڈ') || lower.includes('ہوم') || lower.includes('home')) {
+    if (typeof switchView === 'function') switchView('mainDashboardMenu');
+    setVoiceStatusMsg('✅ Dashboard کھل گیا');
     return;
   }
 
-  const tokens = normalized.split(/\s+/);
-  let currentWords = [];
-  let addedCount = 0;
-  let unmatchedParts = [];
+  if (lower.includes('create bill') || lower.includes('new bill') || lower.includes('نیا بل') || lower.includes('بل بناؤ') || lower.includes('بلنگ')) {
+    if (typeof switchView === 'function') switchView('sectionBill');
+    setVoiceStatusMsg('✅ Create Bill کھل گیا');
+    return;
+  }
 
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    if (/^\d+(\.\d+)?$/.test(token)) {
-      const qty = parseFloat(token);
-      const phrase = currentWords.join(' ').trim();
-      const matched = findMatchingRateItem(phrase);
+  if (lower.includes('rate list') || lower.includes('ریٹ لسٹ') || lower.includes('ریٹ')) {
+    if (typeof switchView === 'function') switchView('sectionRateList');
+    setVoiceStatusMsg('✅ Rate List کھل گئی');
+    return;
+  }
 
-      if (matched) {
-        addMatchedItemToBill(matched, qty);
-        addedCount++;
-      } else if (phrase) {
-        unmatchedParts.push(`${phrase} (${qty})`);
+  if ((lower.includes('stock') || lower.includes('سٹاک') || lower.includes('اسٹاک')) &&
+      !(lower.includes('karo') || lower.includes('kar') || lower.includes('do') || lower.includes('کرو') || lower.includes('کر') || lower.includes('دو') || lower.includes('badha') || lower.includes('kam') || lower.includes('بڑھا') || lower.includes('کم') || lower.includes('set') || lower.includes('update'))) {
+    if (typeof switchView === 'function') switchView('sectionStock');
+    setVoiceStatusMsg('✅ Stock اسکرین کھل گئی');
+    return;
+  }
+
+  if (lower.includes('ledger') || lower.includes('لیجر') || lower.includes('ہسٹری') || lower.includes('history')) {
+    if (typeof switchView === 'function') switchView('sectionLedger');
+    setVoiceStatusMsg('✅ Ledger کھل گیا');
+    return;
+  }
+
+  if (lower.includes('back') || lower.includes('واپس')) {
+    if (typeof goBackStep === 'function') goBackStep();
+    setVoiceStatusMsg('✅ پچھلی اسکرین پر واپس گئے');
+    return;
+  }
+
+  // 2. کسٹمر نام سیٹ کرنا
+  if (lower.includes('customer name') || lower.includes('کسٹمر نام') || lower.includes('کسٹمر کا نام') || lower.startsWith('name ') || lower.includes('نام ')) {
+    let extractedName = rawText
+      .replace(/customer\s*name/i, '')
+      .replace(/کسٹمر\s*کا\s*نام/g, '')
+      .replace(/کسٹمر\s*نام/g, '')
+      .replace(/\bname\b/i, '')
+      .replace(/نام/g, '')
+      .replace(/\b(karo|kar|do|set|change|likho|کرو|کر|دو|لکھو)\b/gi, '')
+      .trim();
+
+    if (extractedName) {
+      const nameInput = document.getElementById('custName');
+      if (nameInput) {
+        nameInput.value = extractedName;
+        saveStateToHistory();
+        if (typeof switchView === 'function') switchView('sectionBill');
+        setVoiceStatusMsg(`✅ کسٹمر نام سیٹ ہو گیا: "${extractedName}"`);
+        return;
       }
-      currentWords = [];
-    } else {
-      currentWords.push(token);
     }
   }
 
-  const trailingPhrase = currentWords.join(' ').trim();
-  if (trailingPhrase) {
-    const matched = findMatchingRateItem(trailingPhrase);
-    if (matched) {
-      addMatchedItemToBill(matched, 1);
-      addedCount++;
-    } else {
-      unmatchedParts.push(trailingPhrase);
+  // 3. فون / موبائل نمبر سیٹ کرنا
+  if (lower.includes('phone') || lower.includes('mobile') || lower.includes('number') || lower.includes('فون') || lower.includes('موبائل') || lower.includes('نمبر')) {
+    const digitsOnly = norm.replace(/\D/g, '');
+    if (digitsOnly.length >= 6) {
+      const phoneInput = document.getElementById('custPhone');
+      if (phoneInput) {
+        phoneInput.value = digitsOnly;
+        saveStateToHistory();
+        if (typeof switchView === 'function') switchView('sectionBill');
+        setVoiceStatusMsg(`✅ فون نمبر سیٹ ہو گیا: ${digitsOnly}`);
+        return;
+      }
     }
   }
 
-  if (addedCount > 0) {
+  // 4. سٹاک اپ ڈیٹ / بڑھانا / کم کرنا
+  if (lower.includes('stock') || lower.includes('سٹاک') || lower.includes('اسٹاک')) {
+    const itemIdx = findMatchingRateItemIndex(rawText);
+    const qtyVal = extractVoiceNumber(rawText);
+
+    if (itemIdx !== -1 && qtyVal !== null) {
+      const currentStock = rateList[itemIdx].stock !== undefined ? parseFloat(rateList[itemIdx].stock) : 50;
+      let newStock = qtyVal;
+
+      if (lower.includes('badha') || lower.includes('add') || lower.includes('بڑھا') || lower.includes('اضافہ')) {
+        newStock = currentStock + qtyVal;
+      } else if (lower.includes('kam') || lower.includes('ghata') || lower.includes('کم') || lower.includes('گھٹا')) {
+        newStock = Math.max(0, currentStock - qtyVal);
+      }
+
+      rateList[itemIdx].stock = newStock;
+      localStorage.setItem('rehma_ratelist', JSON.stringify(rateList));
+      renderStockTable();
+      renderMultiItemSelector();
+      saveStateToHistory();
+      if (typeof switchView === 'function') switchView('sectionStock');
+      setVoiceStatusMsg(`✅ ${getItemName(rateList[itemIdx])} کا سٹاک ${newStock} کر دیا گیا`);
+      return;
+    }
+  }
+
+  // 5. ڈسکاؤنٹ یا پچھلا بیلنس سیٹ کرنا
+  if (lower.includes('discount') || lower.includes('ڈسکاؤنٹ') || lower.includes('رعایت')) {
+    const amt = extractVoiceNumber(rawText);
+    const discInp = document.getElementById('discountInput');
+    if (discInp && amt !== null) {
+      discInp.value = amt;
+      calculateBillTotals();
+      saveStateToHistory();
+      if (typeof switchView === 'function') switchView('sectionBill');
+      setVoiceStatusMsg(`✅ Discount Rs. ${amt} سیٹ ہو گیا`);
+      return;
+    }
+  }
+
+  if (lower.includes('balance') || lower.includes('بیلنس') || lower.includes('بقایا')) {
+    const amt = extractVoiceNumber(rawText);
+    const balInp = document.getElementById('prevBalanceInput');
+    if (balInp && amt !== null) {
+      balInp.value = amt;
+      calculateBillTotals();
+      saveStateToHistory();
+      if (typeof switchView === 'function') switchView('sectionBill');
+      setVoiceStatusMsg(`✅ Prev Balance Rs. ${amt} سیٹ ہو گیا`);
+      return;
+    }
+  }
+
+  // 6. Undo / Redo / Preview / Print / PDF / WhatsApp / Language / Theme
+  if (lower.includes('undo') || lower.includes('ان ڈو')) {
+    triggerUndo();
+    setVoiceStatusMsg('✅ Undo ہو گیا');
+    return;
+  }
+
+  if (lower.includes('redo') || lower.includes('ری ڈو')) {
+    triggerRedo();
+    setVoiceStatusMsg('✅ Redo ہو گیا');
+    return;
+  }
+
+  if (lower.includes('preview') || lower.includes('پریویو') || lower.includes('بل دکھاؤ')) {
+    if (typeof switchView === 'function') switchView('sectionBill');
+    openBillPreview();
+    setVoiceStatusMsg('✅ Bill Preview کھل گیا');
+    return;
+  }
+
+  if (lower.includes('print') || lower.includes('پرنٹ')) {
+    printBillPdf();
+    setVoiceStatusMsg('✅ Print آپشن چلایا گیا');
+    return;
+  }
+
+  if (lower.includes('pdf') || lower.includes('پی ڈی ایف')) {
+    downloadBillPdf();
+    setVoiceStatusMsg('✅ PDF ڈاؤن لوڈ شروع ہو گئی');
+    return;
+  }
+
+  if (lower.includes('whatsapp') || lower.includes('واٹس ایپ') || lower.includes('share') || lower.includes('شیئر')) {
+    shareBillJpgWhatsApp();
+    setVoiceStatusMsg('✅ Share آپشن چلایا گیا');
+    return;
+  }
+
+  if (lower.includes('urdu') || lower.includes('اردو') || lower.includes('english') || lower.includes('انگریزی') || lower.includes('language') || lower.includes('زبان')) {
+    toggleLanguage();
+    setVoiceStatusMsg(`✅ زبان تبدیل ہو گئی (${currentLang.toUpperCase()})`);
+    return;
+  }
+
+  if (lower.includes('theme') || lower.includes('تھیم')) {
+    const themes = ['navy', 'slate', 'sage', 'mocha', 'indigo'];
+    const found = themes.find(t => lower.includes(t));
+    if (found) {
+      changeAppTheme(found, true);
+      setVoiceStatusMsg(`✅ Theme ${found} سیٹ ہو گئی`);
+      return;
+    }
+  }
+
+  // 7. بل میں آئٹم اور تعداد شامل کرنا
+  const matchedIdx = findMatchingRateItemIndex(rawText);
+  const qty = extractVoiceNumber(rawText) || 1;
+  if (matchedIdx !== -1) {
+    const rateItem = rateList[matchedIdx];
+    const itemName = getItemName(rateItem);
+    const itemRate = getItemRate(rateItem);
+    const itemCode = getItemCode(rateItem);
+
+    const existing = billItems.find(i => i.name === itemName);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      billItems.push({
+        code: itemCode,
+        name: itemName,
+        rate: itemRate,
+        qty: qty
+      });
+    }
+
+    if (typeof switchView === 'function') switchView('sectionBill');
     renderBillItemsTable();
     saveStateToHistory();
+    setVoiceStatusMsg(`✅ بل میں شامل: ${itemName} × ${qty}`);
+    return;
   }
 
-  if (addedCount > 0 && unmatchedParts.length === 0) {
-    setVoiceStatus(`✅ ${addedCount} آئٹم بل میں شامل ہو گئے۔`);
-  } else if (addedCount > 0 && unmatchedParts.length > 0) {
-    setVoiceStatus(`✅ ${addedCount} شامل ہوئے، لیکن یہ نہیں ملا: ${unmatchedParts.join(', ')}`, true);
-  } else {
-    setVoiceStatus(`❌ آئٹم نہیں ملا: "${rawTranscript}"`, true);
-  }
+  setVoiceStatusMsg(`⚠️ کمانڈ واضح نہیں ہوئی: "${rawText}"`, true);
 }
