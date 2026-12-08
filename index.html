@@ -104,6 +104,12 @@
     .multi-item-container { max-height: 130px; overflow-y: auto; background: var(--bg-dark); border: 1px solid var(--border-dark); border-radius: 6px; padding: 4px; margin: 4px 0; }
     .multi-item-row { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; border-bottom: 1px solid var(--border-dark); font-size: 11px; }
 
+    .voice-billing-bar {
+      display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 8px;
+      background: var(--bg-dark); border: 1px solid var(--border-dark); border-radius: 8px; flex-wrap: wrap;
+    }
+    .voice-status-text { font-size: 11px; color: var(--text-sub); flex: 1; min-width: 150px; }
+
     .modal-overlay {
       display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(11, 19, 43, 0.9); z-index: 9999; overflow-y: auto; padding: 8px; box-sizing: border-box;
@@ -124,7 +130,6 @@
       width: 55%; opacity: 0.08; pointer-events: none; z-index: 0;
     }
 
-    /* تھرمل پرنٹنگ کے لیے واٹر مارک خود بخود ہائیڈ ہو جائے گا */
     #printableBillContainer.paper-80mm .watermark-bg,
     #printableBillContainer.paper-50mm .watermark-bg {
       display: none !important;
@@ -253,6 +258,13 @@
     <label style="font-size:11px; color:var(--accent-main); font-weight:bold;">📦 Select Items & Stock:</label>
     <div class="multi-item-container" id="multiItemBox"></div>
     <button class="btn-gold" onclick="addSelectedMultipleItems()" style="width:100%; margin:4px 0;">➕ Add Items to Bill</button>
+
+    <div class="voice-billing-bar">
+      <button type="button" id="voiceBillBtn" onclick="toggleVoiceBilling()" class="btn-silver" style="padding:5px 10px; font-weight:bold;">
+        🎤 وائس بلنگ
+      </button>
+      <span id="voiceStatusTxt" class="voice-status-text">بولیں: مثلاً "Single Chab 2, Oven Gloves Pair 3"</span>
+    </div>
 
     <table id="billItemsTable">
       <thead>
