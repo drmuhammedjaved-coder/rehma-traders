@@ -1,5 +1,5 @@
 /* ==========================================================================
-   REHMA TRADERS - Complete & Final app.js (Restore Default & HD JPG Export Fixed)
+   REHMA TRADERS - Complete & Final app.js (Restore Default, HD JPG & Voice Billing)
    ========================================================================== */
 
 const defaultRateList = [
@@ -886,5 +886,221 @@ function pickContact() {
     }).catch(err => alert('Contact selection failed or cancelled.'));
   } else {
     alert('Contact Picker API is not supported on this browser/device.');
+  }
+}
+
+/* ==========================================================================
+   REHMA TRADERS - Voice Command Billing Module
+   ========================================================================== */
+
+let voiceRecognition = null;
+let isVoiceListening = false;
+
+const urduNumberMap = {
+  'ایک': 1, 'ek': 1, 'one': 1,
+  'دو': 2, 'do': 2, 'two': 2,
+  'تین': 3, 'teen': 3, 'three': 3,
+  'چار': 4, 'char': 4, 'four': 4,
+  'پانچ': 5, 'panch': 5, 'five': 5,
+  'چھ': 6, 'che': 6, 'chay': 6, 'six': 6,
+  'سات': 7, 'sat': 7, 'seven': 7,
+  'آٹھ': 8, 'aath': 8, 'eight': 8,
+  'نو': 9, 'nau': 9, 'nine': 9,
+  'دس': 10, 'das': 10, 'ten': 10,
+  'درجن': 12, 'dozen': 12
+};
+
+function setVoiceStatus(msg, isError = false) {
+  const el = document.getElementById('voiceStatusTxt');
+  if (el) {
+    el.innerText = msg;
+    el.style.color = isError ? '#f87171' : 'var(--accent-main)';
+  }
+}
+
+function updateVoiceButtonUI(listening) {
+  const btn = document.getElementById('voiceBillBtn');
+  if (!btn) return;
+  if (listening) {
+    btn.innerText = '⏹️ سننا بند کریں';
+    btn.style.backgroundColor = '#dc2626';
+    btn.style.color = '#ffffff';
+  } else {
+    btn.innerText = '🎤 وائس بلنگ';
+    btn.style.backgroundColor = '';
+    btn.style.color = '';
+  }
+}
+
+function toggleVoiceBilling() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert('اس براؤزر میں وائس ریکگنیشن دستیاب نہیں ہے۔ براہ کرم Google Chrome استعمال کریں۔');
+    return;
+  }
+
+  if (isVoiceListening && voiceRecognition) {
+    voiceRecognition.stop();
+    return;
+  }
+
+  voiceRecognition = new SpeechRecognition();
+  voiceRecognition.lang = currentLang === 'ur' ? 'ur-PK' : 'en-US';
+  voiceRecognition.interimResults = false;
+  voiceRecognition.maxAlternatives = 1;
+
+  voiceRecognition.onstart = () => {
+    isVoiceListening = true;
+    updateVoiceButtonUI(true);
+    setVoiceStatus('🎙️ سن رہا ہوں... آئٹم اور تعداد بولیں');
+  };
+
+  voiceRecognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript || '';
+    setVoiceStatus(`سنا گیا: "${transcript}"`);
+    processVoiceBillingCommand(transcript);
+  };
+
+  voiceRecognition.onerror = (event) => {
+    setVoiceStatus(`وائس ایرر: ${event.error}`, true);
+  };
+
+  voiceRecognition.onend = () => {
+    isVoiceListening = false;
+    updateVoiceButtonUI(false);
+  };
+
+  voiceRecognition.start();
+}
+
+function normalizeSpokenText(text) {
+  let cleaned = (text || '').toLowerCase();
+
+  const easternDigits = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩';
+  cleaned = cleaned.replace(/[۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩]/g, ch => {
+    const idx = easternDigits.indexOf(ch);
+    return idx >= 0 ? String(idx % 10) : ch;
+  });
+
+  Object.keys(urduNumberMap).forEach(word => {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, 'giu');
+    cleaned = cleaned.replace(regex, ` ${urduNumberMap[word]} `);
+  });
+
+  cleaned = cleaned
+    .replace(/\b(add|karo|kardo|daldo|daal|do|piece|pieces|pcs|پی|پیس|عدد|اور|aur|and|,)\b/giu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return cleaned;
+}
+
+function findMatchingRateItem(phrase) {
+  const cleanPhrase = (phrase || '').toLowerCase().trim();
+  if (!cleanPhrase) return null;
+
+  let bestMatch = null;
+  let bestScore = 0;
+
+  rateList.forEach(item => {
+    const en = (item.nameEn || '').toLowerCase().trim();
+    const ur = (item.nameUr || '').toLowerCase().trim();
+    const code = (item.code || '').toLowerCase().trim();
+
+    let score = 0;
+    if (code && cleanPhrase.includes(code)) score += 100;
+    if (en && cleanPhrase === en) score += 80;
+    if (ur && cleanPhrase === ur) score += 80;
+    if (en && cleanPhrase.includes(en)) score += 50 + en.length;
+    if (ur && cleanPhrase.includes(ur)) score += 50 + ur.length;
+
+    const words = cleanPhrase.split(/\s+/).filter(w => w.length > 1);
+    words.forEach(w => {
+      if (en.includes(w)) score += 10;
+      if (ur.includes(w)) score += 10;
+    });
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = item;
+    }
+  });
+
+  return bestScore >= 10 ? bestMatch : null;
+}
+
+function addMatchedItemToBill(matchedItem, qty) {
+  const safeQty = qty > 0 ? qty : 1;
+  const itemName = getItemName(matchedItem);
+  const rate = getItemRate(matchedItem);
+  const code = getItemCode(matchedItem);
+
+  const existing = billItems.find(i => i.name === itemName);
+  if (existing) {
+    existing.qty += safeQty;
+  } else {
+    billItems.push({
+      code: code,
+      name: itemName,
+      rate: rate,
+      qty: safeQty
+    });
+  }
+}
+
+function processVoiceBillingCommand(rawTranscript) {
+  const normalized = normalizeSpokenText(rawTranscript);
+  if (!normalized) {
+    setVoiceStatus('کوئی واضح آئٹم یا تعداد نہیں ملی۔', true);
+    return;
+  }
+
+  const tokens = normalized.split(/\s+/);
+  let currentWords = [];
+  let addedCount = 0;
+  let unmatchedParts = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (/^\d+(\.\d+)?$/.test(token)) {
+      const qty = parseFloat(token);
+      const phrase = currentWords.join(' ').trim();
+      const matched = findMatchingRateItem(phrase);
+
+      if (matched) {
+        addMatchedItemToBill(matched, qty);
+        addedCount++;
+      } else if (phrase) {
+        unmatchedParts.push(`${phrase} (${qty})`);
+      }
+      currentWords = [];
+    } else {
+      currentWords.push(token);
+    }
+  }
+
+  const trailingPhrase = currentWords.join(' ').trim();
+  if (trailingPhrase) {
+    const matched = findMatchingRateItem(trailingPhrase);
+    if (matched) {
+      addMatchedItemToBill(matched, 1);
+      addedCount++;
+    } else {
+      unmatchedParts.push(trailingPhrase);
+    }
+  }
+
+  if (addedCount > 0) {
+    renderBillItemsTable();
+    saveStateToHistory();
+  }
+
+  if (addedCount > 0 && unmatchedParts.length === 0) {
+    setVoiceStatus(`✅ ${addedCount} آئٹم بل میں شامل ہو گئے۔`);
+  } else if (addedCount > 0 && unmatchedParts.length > 0) {
+    setVoiceStatus(`✅ ${addedCount} شامل ہوئے، لیکن یہ نہیں ملا: ${unmatchedParts.join(', ')}`, true);
+  } else {
+    setVoiceStatus(`❌ آئٹم نہیں ملا: "${rawTranscript}"`, true);
   }
 }
